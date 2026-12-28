@@ -1,0 +1,28 @@
+{
+  "analyzed_at_utc": "2026-12-28T16:43:43.832863+00:00",
+  "data_origin": "real_experiment",
+  "results_dir": "experiment_results/gemini_verified",
+  "model": "gemini-3.5-flash-lite",
+  "latency_outlier_threshold_s": 30.0,
+  "dimensions_analyzed": [
+    "dim1_core_conditions"
+  ],
+  "dim1": {
+    "rows": 1440,
+    "runs": 120,
+    "conditions": [
+      "first_available",
+      "llm_manager",
+      "llm_selfish",
+      "nearest"
+    ],
+    "repeats_per_cell": 10,
+    "is_mock_flag_values": [
+      "False"
+    ],
+    "latency_outliers": [],
+    "total_llm_rows": 720,
+    "valid_parked_llm_rows": 600,
+    "invalid_llm_rows": 0
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "dimension": "dim1_core_conditions",
+  "experiment_id": "dim1_20261228T160556Z_c796b4",
+  "timestamp_utc": "2026-12-28T16:05:56.007656+00:00",
+  "is_mock": false,
+  "model": "gemini-3.5-flash-lite",
+  "base_seed": 2026,
+  "occupancy_levels": [
+    0.3,
+    0.6,
+    0.9
+  ],
+  "cars_per_run": 12,
+  "requested_repeats": 10,
+  "conditions": [
+    "nearest",
+    "first_available",
+    "llm_selfish",
+    "llm_manager"
+  ],
+  "rows_existing_before": 708,
+  "rows_added_this_run": 732,
+  "llm_calls_this_run": 306,
+  "stopped_reason": null
+}

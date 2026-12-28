@@ -1,0 +1,52 @@
+{
+  "analyzed_at_utc": "2026-12-28T13:23:41.091166+00:00",
+  "data_origin": "real_experiment",
+  "results_dir": "experiment_results/real",
+  "model": "gemini-3.5-flash-lite",
+  "latency_outlier_threshold_s": 30.0,
+  "dimensions_analyzed": [
+    "dim1_core_conditions",
+    "dim2_strategy_composition"
+  ],
+  "dim1": {
+    "rows": 432,
+    "runs": 36,
+    "conditions": [
+      "first_available",
+      "llm_manager",
+      "llm_selfish",
+      "nearest"
+    ],
+    "repeats_per_cell": 3,
+    "is_mock_flag_values": [
+      "False"
+    ],
+    "latency_outliers": [
+      {
+        "condition": "llm_manager",
+        "occupancy": 0.3,
+        "repeat": 2,
+        "car_id": 4,
+        "latency_s": 757.653
+      }
+    ],
+    "total_llm_rows": 216,
+    "valid_parked_llm_rows": 180,
+    "invalid_llm_rows": 0
+  },
+  "dim2": {
+    "rows": 7560,
+    "runs": 630,
+    "compositions": [
+      "comp_100_entrance",
+      "comp_100_first",
+      "comp_100_nearest",
+      "comp_33N_33F_33E",
+      "comp_50F_50E",
+      "comp_50N_50E",
+      "comp_50N_50F"
+    ],
+    "repeats_per_cell": 30,
+    "decision_source": "deterministic_rule"
+  }
+}

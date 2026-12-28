@@ -1,0 +1,54 @@
+{
+  "dimension": "dim2_strategy_composition",
+  "experiment_id": "dim2_20261228T120714Z_baa8c6",
+  "timestamp_utc": "2026-12-28T12:07:14.819382+00:00",
+  "is_mock": false,
+  "decision_source": "deterministic_rule",
+  "base_seed": 2026,
+  "occupancy_levels": [
+    0.3,
+    0.6,
+    0.9
+  ],
+  "cars_per_run": 12,
+  "requested_repeats": 30,
+  "compositions": {
+    "comp_100_nearest": {
+      "nearest": 12,
+      "first_available": 0,
+      "entrance": 0
+    },
+    "comp_100_first": {
+      "nearest": 0,
+      "first_available": 12,
+      "entrance": 0
+    },
+    "comp_100_entrance": {
+      "nearest": 0,
+      "first_available": 0,
+      "entrance": 12
+    },
+    "comp_50N_50F": {
+      "nearest": 6,
+      "first_available": 6,
+      "entrance": 0
+    },
+    "comp_50N_50E": {
+      "nearest": 6,
+      "first_available": 0,
+      "entrance": 6
+    },
+    "comp_50F_50E": {
+      "nearest": 0,
+      "first_available": 6,
+      "entrance": 6
+    },
+    "comp_33N_33F_33E": {
+      "nearest": 4,
+      "first_available": 4,
+      "entrance": 4
+    }
+  },
+  "rows_existing_before": 0,
+  "rows_added_this_run": 7560
+}

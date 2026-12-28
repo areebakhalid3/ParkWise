@@ -1,0 +1,31 @@
+﻿# Secrets
+.env
+.env.*
+
+# Python environment and cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local backups and archives
+*.backup
+*.bak
+*.zip
+
+# Local editor/system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Mock experiment data (kept locally)
+experiment_results/mock/
+
+# Temporary files
+*.tmp
+
+source_code/config.py.backup-before-gemini

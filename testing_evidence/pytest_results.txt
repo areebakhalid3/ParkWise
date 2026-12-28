@@ -1,0 +1,34 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /home/antigravity/.venv_parkwise/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/antigravity
+plugins: platformdirs-4.16.0, anyio-4.16.0
+collecting ... collected 25 items
+
+parkwise/tests/test_parkwise.py::TestLotGeometry::test_total_spaces_and_sections PASSED [  4%]
+parkwise/tests/test_parkwise.py::TestLotGeometry::test_manhattan_distance PASSED [  8%]
+parkwise/tests/test_parkwise.py::TestLotGeometry::test_park_availability_and_errors PASSED [ 12%]
+parkwise/tests/test_parkwise.py::TestLotGeometry::test_section_imbalance_bounds PASSED [ 16%]
+parkwise/tests/test_parkwise.py::TestScenariosAndStrategies::test_scenario_reproducible_and_paired PASSED [ 20%]
+parkwise/tests/test_parkwise.py::TestScenariosAndStrategies::test_scenario_invalid_inputs PASSED [ 24%]
+parkwise/tests/test_parkwise.py::TestScenariosAndStrategies::test_composition_exact_quotas_and_reproducibility PASSED [ 28%]
+parkwise/tests/test_parkwise.py::TestScenariosAndStrategies::test_composition_unknown_name PASSED [ 32%]
+parkwise/tests/test_parkwise.py::TestScenariosAndStrategies::test_rule_strategies_and_empty_lot PASSED [ 36%]
+parkwise/tests/test_parkwise.py::TestScenariosAndStrategies::test_best_spaces_quiet_and_any PASSED [ 40%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[{"space": "B07"}-B07] PASSED [ 44%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[{"space": "c12"}-C12] PASSED [ 48%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[I choose D03 because it is close.-D03] PASSED [ 52%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[A01-A01] PASSED [ 56%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[A15-A15] PASSED [ 60%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[A00-None] PASSED [ 64%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[A16-None] PASSED [ 68%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[E01-None] PASSED [ 72%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[-None] PASSED [ 76%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[None-None] PASSED [ 80%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_parse_space[No space available-None] PASSED [ 84%]
+parkwise/tests/test_parkwise.py::TestParsingAndAgents::test_lot_memory_and_tools PASSED [ 88%]
+parkwise/tests/test_parkwise.py::TestResumability::test_load_done_trims_partial_runs_and_preserves_schema PASSED [ 92%]
+parkwise/tests/test_parkwise.py::TestStatisticalAnalysis::test_ci95_and_holm_bonferroni PASSED [ 96%]
+parkwise/tests/test_parkwise.py::TestStatisticalAnalysis::test_real_dataset_integrity PASSED [100%]
+
+============================== 25 passed in 3.42s ==============================
