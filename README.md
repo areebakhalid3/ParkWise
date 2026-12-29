@@ -156,6 +156,26 @@ Run all commands from the project root.
 streamlit run dashboard/app.py
 ```
 
+#### Run a Simulation (interactive page)
+
+Open **06 Run a Simulation**, choose occupancy (30/60/90%), strategy, vehicles (1-60, default 12) and seed (default 2026), then select **Run Simulation**.
+
+| Strategy | Type | How a space is chosen |
+|---|---|---|
+| Nearest to Destination | Rule | Shortest walk to the driver's destination door |
+| First Available | Rule | First free space from A01 to D15 |
+| Closest to Entrance | Rule | Closest to the main building entrance |
+| LLM Selfish (Gemini) | AI | Driver agent follows the driver's own preference |
+| LLM Manager (Gemini) | AI | Manager agent balances the lot, using run memory |
+
+Rule strategies are reproducible and need no API key. For LLM strategies the seed fixes the scenario and driver preferences, but Gemini's answers can vary.
+
+**Gemini setup:** install `requirements.txt`, put `GEMINI_API_KEY=your_key` in a `.env` file in the project root (never commit it), then restart the dashboard. Each vehicle costs at least one API call. Calls are spaced by `CALL_DELAY`, and API errors are retried per `API_RETRIES`, so a failing run can take several minutes to report. Each answer is checked against the free spaces and retried once; if it is still invalid, or the API fails, the whole run is reported as failed.
+
+**Not research data:** an interactive run is a single scenario held in the browser session, with optional CSV download. It is not a statistical experiment (no repetitions or significance tests) and never writes to `experiment_results/`. LLM strategies are not part of Dimension 2's compositions. ParkWise is a simulation prototype, not connected to sensors or a real parking facility.
+
+**Modes and animation.** *Dimension 1* runs one strategy (rule or Gemini). *Dimension 2* runs any of the seven research compositions, rule-based only, fixed at 12 vehicles so proportions stay exact. Both show an animated lot (Play, Pause, slider) drawn from that run's actual decisions; the path from the gate is illustrative.
+
 ### Run Dimension 1 experiments
 
 Run a mock experiment without real API calls:

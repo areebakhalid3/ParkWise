@@ -14,13 +14,23 @@ import plotly.graph_objects as go
 import streamlit as st
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+from dotenv import load_dotenv
+load_dotenv(os.path.join(PROJECT_ROOT, ".env"), override=True)
+
 SOURCE_DIR = os.path.join(PROJECT_ROOT, "source_code")
+
 for path in (PROJECT_ROOT, SOURCE_DIR):
     if path not in sys.path:
         sys.path.insert(0, path)
 
 import config
 from lot import SPACES, GATE, DESTINATIONS, SECTIONS, make_scenario
+from simulate import (
+    run_simulation, summarize, SimulationError, INTERACTIVE_STRATEGIES, LLM_STRATEGIES,
+    MIN_CARS, MAX_CARS, run_composition, COMPOSITION_LABELS,
+)
+from animation import build_animation
 
 
 # ---------------------------------------------------------------------------
@@ -83,6 +93,9 @@ p, li, label, .stMarkdown { font-family: 'DM Sans', sans-serif; }
   color: var(--ink); font-weight: 600;
 }
 .stButton button:hover, .stDownloadButton button:hover { border-color: var(--teal); color: var(--teal); }
+.stButton button[kind="primary"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+.stButton button[kind="primary"] p { color: #fff; }
+.stButton button[kind="primary"]:hover { background: var(--navy); color: #fff; }
 .stSelectbox [data-baseweb="select"] > div, .stRadio [role="radiogroup"] { border-radius: 2px; }
 hr { border-color: var(--line); }
 .pw-eyebrow {
@@ -262,6 +275,7 @@ nav = st.sidebar.radio(
         "03  Dimension 1",
         "04  Dimension 2",
         "05  Advanced analysis",
+        "06  Run a Simulation",
     ],
     index=0,
     label_visibility="visible",
@@ -275,7 +289,7 @@ st.sidebar.caption(f"{dim1_runs:,} run records" if dim1_runs else "Run-level fil
 st.sidebar.caption("Dimension 2 · experiment_results/real")
 st.sidebar.caption(f"{dim2_runs:,} run records" if dim2_runs else "Run-level file unavailable")
 
-if summary_df is None and strat_summary_df is None:
+if summary_df is None and strat_summary_df is None and not nav.startswith("06"):
     st.error(
         "No analyzed summary data could be loaded. Check the two configured dataset directories. "
         f"Dimension 1: `{dim1_dir}` · Dimension 2: `{dim2_dir}`."
@@ -300,6 +314,13 @@ if nav.startswith("01"):
         unsafe_allow_html=True,
     )
 
+    st.markdown(
+        "**Objectives:** compare individual rules with AI agents; test how mixed driver populations affect "
+        "walking distance and section balance.  \n"
+        "**Technologies:** Python, Streamlit, Plotly, Pandas, SciPy, and CrewAI with Google Gemini for the two "
+        "LLM conditions of Dimension 1. All other conditions are deterministic rules. This is a simulation, "
+        "not a live parking facility."
+    )
     left, right = st.columns([1.15, .85], gap="large")
     with left:
         section_heading("A", "Two experimental dimensions")
@@ -399,6 +420,11 @@ elif nav.startswith("02"):
         section_heading("03", "Lot manager")
         st.markdown("The managed agent uses section-load memory to consider the distribution of occupancy.")
 
+    st.markdown(
+        "**Decision rules.** *Nearest* takes the shortest walk to the driver's door; *First available* takes the "
+        "first free space from A01 to D15; *Entrance* takes the space closest to the main entrance. Vehicles "
+        "arrive one at a time and each choice updates the lot before the next."
+    )
     section_heading("04", "Interactive facility plan", "Select the initial occupancy used to construct the sample paired scenario.")
     occ_preview = st.radio(
         "Initial occupancy",
@@ -566,6 +592,13 @@ elif nav.startswith("03"):
 # ===========================================================================
 # 04 — DIMENSION 2
 # ===========================================================================
+    with st.expander("What do these metrics mean?"):
+        st.markdown(
+            "- **Walking distance:** grid units from the space to the driver's door. Lower is better for the driver.\n"
+            "- **Section imbalance:** how unevenly sections A–D are filled. Zero means equal fill rates.\n"
+            "- **Preference satisfaction:** share of drivers whose space best matched their stated preference."
+        )
+
 elif nav.startswith("04"):
     st.markdown('<div class="pw-eyebrow">04 / Dimension 2</div>', unsafe_allow_html=True)
     st.title("When parking strategies mix")
@@ -736,6 +769,14 @@ elif nav.startswith("04"):
 # ===========================================================================
 # 05 — ADVANCED ANALYSIS
 # ===========================================================================
+    with st.expander("The seven compositions, and how to read the charts"):
+        st.dataframe(pd.DataFrame([
+            {"Composition": label, **config.STRATEGY_COMPOSITIONS[key]} for key, label in COMPOSITION_LABELS.items()
+        ]), use_container_width=True, hide_index=True)
+        st.markdown("**Heatmap:** each cell is one composition at one starting occupancy; compare cells within a column. "
+                    "**Scatter:** points further left mean shorter walks and lower points mean a more even lot. "
+                    "Dimension 2 is descriptive; no statistical significance is claimed.")
+
 elif nav.startswith("05"):
     st.markdown('<div class="pw-eyebrow">05 / Supporting material</div>', unsafe_allow_html=True)
     st.title("Advanced analysis")
@@ -856,3 +897,142 @@ elif nav.startswith("05"):
         if dim2_meta is not None:
             with st.expander("Dimension 2 analysis metadata"):
                 st.json(dim2_meta)
+
+
+# ===========================================================================
+# 06 — RUN A SIMULATION (session only; never written to research datasets)
+# ===========================================================================
+elif nav.startswith("06"):
+    st.markdown('<div class="pw-eyebrow">06 / Interactive simulation</div>', unsafe_allow_html=True)
+    st.title("Run a Simulation")
+    st.markdown(
+        '<div class="pw-deck">Try one parking scenario with a rule-based or Gemini-powered strategy. This is a simulation, '
+        'not live parking data, and it is not added to the saved research results.</div>',
+        unsafe_allow_html=True,
+    )
+    names = INTERACTIVE_STRATEGIES
+    section_heading("A", "Scenario")
+    mode = st.radio("Simulation mode", ["Dimension 1 · Single strategy", "Dimension 2 · Strategy composition"],
+                    horizontal=True)
+    result_key = "sim_result_1" if mode.startswith("Dimension 1") else "sim_result_2"
+    c1, c2, c3, c4 = st.columns(4)
+    occupancy = c1.selectbox("Initial occupancy", config.OCCUPANCY_LEVELS, format_func=occupancy_label)
+    if mode.startswith("Dimension 1"):
+        composition = None
+        strategy = c2.selectbox("Parking strategy", list(names),
+            format_func=lambda k: f"{'AI' if k in LLM_STRATEGIES else 'Rule'} · {names[k]}")
+        n_cars = c3.number_input("Arriving vehicles", MIN_CARS, MAX_CARS, config.CARS_PER_RUN, 1)
+    else:
+        strategy = None
+        composition = c2.selectbox("Composition", list(COMPOSITION_LABELS), format_func=COMPOSITION_LABELS.get)
+        n_cars = c3.number_input("Arriving vehicles", value=config.CARS_PER_RUN, disabled=True,
+                                 help="Fixed so the research proportions stay exact.")
+        counts = config.STRATEGY_COMPOSITIONS[composition]
+        st.caption("Rule-based only, no Gemini or CrewAI: " + ", ".join(
+            f"{v} × {names[k]}" for k, v in counts.items() if v) + ", in shuffled arrival order.")
+    seed = c4.number_input("Scenario seed", 0, 2**31 - 1, config.BASE_SEED, 1)
+
+    if strategy in LLM_STRATEGIES:
+        if os.getenv("GEMINI_API_KEY"):
+            st.success("Gemini API key detected. Ready to run the AI-powered simulation.")
+        else:
+            st.warning(
+                "Gemini API key not detected. Check GEMINI_API_KEY in your project-root .env file."
+            )
+
+        st.caption(
+            "Each vehicle uses at least one API call, spaced to respect rate limits, "
+            "so large runs take several minutes."
+        )
+    if st.button("Run Simulation", type="primary"):
+        st.session_state.pop(result_key, None)
+        try:
+            bar = st.progress(0.0)
+            with st.spinner("Parking arriving vehicles..."):
+                if composition:
+                    st.session_state[result_key] = run_composition(occupancy, composition, int(seed))
+                else:
+                    st.session_state[result_key] = run_simulation(
+                        occupancy, strategy, int(n_cars), int(seed),
+                        on_progress=lambda done, total: bar.progress(done / total),
+                    )
+            bar.empty()
+        except (ValueError, SimulationError) as exc:
+            bar.empty()
+            st.error(f"Simulation failed, so no results are shown. {exc}")
+
+    result = st.session_state.get(result_key)
+    if result is None:
+        st.info("Choose a scenario, then select Run Simulation to see the results.")
+    else:
+        used = result["inputs"]
+        section_heading(
+            "B", "Results",
+            f"{occupancy_label(used['occupancy'])} initial occupancy · {COMPOSITION_LABELS.get(used.get('composition')) or names[used['strategy']]} · "
+            f"{used['n_cars']} vehicles · seed {used['seed']}",
+        )
+        walk = result["mean_walk"]
+        cards = [
+            ("Initial occupancy", occupancy_label(used["occupancy"])),
+            ("Initially available", result["initial_available"]),
+            ("Parked", result["parked"]),
+            ("Unable to park", result["unable"]),
+            ("Final occupancy", f"{result['final_occupancy']:.1%}"),
+            ("Avg walking distance", "—" if walk is None else f"{walk:.2f}"),
+            ("Final section imbalance", f"{result['section_imbalance']:.3f}"),
+        ]
+        for row in (cards[:4], cards[4:]):
+            for col, (label, value) in zip(st.columns(4), row):
+                col.metric(label, value)
+        st.caption("Walking distance is in grid units, parked arrivals only. Imbalance is the "
+                   "standard deviation of section fill rates, including initially occupied spaces.")
+        st.markdown(summarize(result))
+
+        stats = result["llm"]
+        if stats:
+            section_heading("LLM", "Gemini performance",
+                            "The seed fixes the starting scenario, but model answers can differ between runs.")
+            a, b, c = st.columns(3)
+            a.metric("Successful LLM calls", stats["calls"])
+            b.metric("Total decision latency", f"{stats['total_latency']:.1f} s")
+            c.metric("Avg decision latency", f"{stats['avg_latency']:.2f} s")
+
+        section_heading("ARRIVALS", "Animated parking lot", "Press Play or drag the slider. Numbers show arrival order; "
+                        "car movement is illustrative, the chosen spaces and order are the simulation's own.")
+        st.plotly_chart(build_animation(result), use_container_width=True, config={"displayModeBar": False})
+
+        if used.get("composition"):
+            st.dataframe(pd.DataFrame([
+                {"Strategy": names[k], "Vehicles": len(g), "Parked": sum(d["parked"] for d in g),
+                 "Avg walk": pd.Series([d["walk_dist"] for d in g if d["parked"]], dtype=float).mean()}
+                for k in names if (g := [d for d in result["decisions"] if d["strategy"] == k])
+            ]), use_container_width=True, hide_index=True)
+
+        section_heading("C", "Distribution by section")
+        fig = go.Figure()
+        for key, label, color in [("initial_load", "Initially occupied", "#b7c0c0"),
+                                  ("arrival_load", "New arrivals", TEAL)]:
+            fig.add_bar(x=list(SECTIONS), y=[result[key][x] for x in SECTIONS], name=label, marker_color=color)
+        fig.update_layout(barmode="stack", xaxis_title="Section", yaxis_title="Occupied spaces (of 15)")
+        fig.update_yaxes(range=[0, 15.5])
+        st.plotly_chart(style_fig(fig, height=390, bottom=90, top=25), use_container_width=True)
+
+        section_heading("D", "Parking assignments")
+        table = pd.DataFrame([{
+            "Vehicle ID": d["car_id"],
+            "Parking space": d["space"] or "No space available",
+            "Section": d["section"] or "—",
+            "Strategy": names[d["strategy"]],
+            "Destination door": d["destination"].title(),
+            "Walking distance": d["walk_dist"],
+            "Parked": "Yes" if d["parked"] else "No",
+            **({"Driver preference": d["preference"], "Answers": d["attempts"],
+                "Latency (s)": d["latency_s"]} if stats else {}),
+        } for d in result["decisions"]])
+        st.dataframe(table, use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download this run as CSV",
+            data=table.assign(Seed=used["seed"], Initial_occupancy=used["occupancy"]).to_csv(index=False).encode("utf-8"),
+            file_name=f"parkwise_interactive_seed{used['seed']}.csv",
+            mime="text/csv",
+        )
