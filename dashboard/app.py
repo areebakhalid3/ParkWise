@@ -30,7 +30,8 @@ from simulate import (
     run_simulation, summarize, SimulationError, INTERACTIVE_STRATEGIES, LLM_STRATEGIES,
     MIN_CARS, MAX_CARS, run_composition, COMPOSITION_LABELS,
 )
-from animation import build_animation
+from parking_view import show_parking
+import views
 
 
 # ---------------------------------------------------------------------------
@@ -48,17 +49,17 @@ CSS = """
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
 
 :root {
-  --paper: #f7f6f1;
-  --ink: #202b31;
-  --muted: #68757a;
-  --line: #d9ded9;
-  --teal: #287c78;
-  --teal-soft: #dcebe7;
+  --paper: #12181c;
+  --ink: #e8eeed;
+  --muted: #a9b8b6;
+  --line: #2b373e;
+  --teal: #2dd4bf;
+  --teal-soft: #173a37;
   --rust: #b56b4d;
-  --navy: #344f61;
+  --navy: #7fa8c4;
 }
 .stApp { background: var(--paper); color: var(--ink); }
-[data-testid="stHeader"] { background: rgba(247,246,241,.94); }
+[data-testid="stHeader"] { background: rgba(18,24,28,.94); }
 .block-container { max-width: 1440px; padding: 2.25rem 3.4rem 4rem; }
 h1, h2, h3, p, label { color: var(--ink); }
 h1 {
@@ -74,7 +75,7 @@ h2 {
 }
 h3 { font-family: 'DM Sans', sans-serif !important; font-size: 1.02rem !important; font-weight: 600 !important; }
 p, li, label, .stMarkdown { font-family: 'DM Sans', sans-serif; }
-[data-testid="stSidebar"] { background: #eeeee8; border-right: 1px solid var(--line); }
+[data-testid="stSidebar"] { background: #1a2227; border-right: 1px solid var(--line); }
 [data-testid="stSidebar"] > div:first-child { padding-top: 1.5rem; }
 [data-testid="stSidebar"] [data-testid="stRadio"] label { font-size: .91rem; }
 [data-testid="stSidebar"] [data-testid="stRadio"] > div { gap: .18rem; }
@@ -93,16 +94,16 @@ p, li, label, .stMarkdown { font-family: 'DM Sans', sans-serif; }
   color: var(--ink); font-weight: 600;
 }
 .stButton button:hover, .stDownloadButton button:hover { border-color: var(--teal); color: var(--teal); }
-.stButton button[kind="primary"] { background: var(--teal); border-color: var(--teal); color: #fff; }
-.stButton button[kind="primary"] p { color: #fff; }
-.stButton button[kind="primary"]:hover { background: var(--navy); color: #fff; }
+.stButton button[kind="primary"] { background: var(--teal); border-color: var(--teal); color: #06211d; }
+.stButton button[kind="primary"] p { color: #06211d; }
+.stButton button[kind="primary"]:hover { background: var(--navy); color: #06211d; }
 .stSelectbox [data-baseweb="select"] > div, .stRadio [role="radiogroup"] { border-radius: 2px; }
 hr { border-color: var(--line); }
 .pw-eyebrow {
   color: var(--teal); font: 500 .69rem 'DM Mono', monospace;
   letter-spacing: .14em; text-transform: uppercase; margin-bottom: .7rem;
 }
-.pw-deck { color: #58666b; font-size: 1.04rem; line-height: 1.65; max-width: 850px; margin: .2rem 0 1.7rem; }
+.pw-deck { color: #b9c6c4; font-size: 1.04rem; line-height: 1.65; max-width: 850px; margin: .2rem 0 1.7rem; }
 .pw-question {
   border-left: 3px solid var(--teal); padding: .55rem 0 .65rem 1.25rem;
   margin: 1.7rem 0 1.8rem; max-width: 1040px;
@@ -116,10 +117,10 @@ hr { border-color: var(--line); }
 .pw-rule { border-top:1px solid var(--line); margin:1.15rem 0 1.25rem; }
 .pw-finding { padding:.25rem 0 .9rem; border-bottom:1px solid var(--line); }
 .pw-finding strong { color:var(--teal); font-weight:600; }
-.pw-finding p { margin:.25rem 0 0; color:#536167; font-size:.9rem; line-height:1.55; }
+.pw-finding p { margin:.25rem 0 0; color:#b9c6c4; font-size:.9rem; line-height:1.55; }
 .pw-bigfinding { font:500 1.4rem/1.35 'Playfair Display',Georgia,serif; color:var(--ink); }
 .pw-mono { font-family:'DM Mono',monospace; font-size:.76rem; color:var(--muted); }
-.pw-legend { display:flex; flex-wrap:wrap; gap:1rem; margin:.55rem 0 1rem; color:#526168; font-size:.78rem; }
+.pw-legend { display:flex; flex-wrap:wrap; gap:1rem; margin:.55rem 0 1rem; color:#b9c6c4; font-size:.78rem; }
 .pw-legend span { display:flex; align-items:center; gap:.38rem; }
 .pw-swatch { display:inline-block; width:10px; height:10px; border-radius:50%; }
 div[data-testid="stDataFrame"] { border:1px solid var(--line); }
@@ -127,23 +128,28 @@ div[data-testid="stDataFrame"] { border:1px solid var(--line); }
 @media (max-width: 900px) {
   .block-container { padding: 1.3rem 1.1rem 3rem; }
 }
+[data-testid="stSidebar"] { background: #1f262b; }
+[data-testid="stSidebar"] * { color: #e8eeed !important; }
+.stApp { background: #12181c; }
+[data-testid="stHeader"] { background: #12181c !important; }
+.stButton button[kind="primary"], .stButton button[kind="primary"] p { color: #06211d !important; }
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
 
-INK = "#202b31"
-MUTED = "#68757a"
-LINE = "#d9ded9"
-TEAL = "#287c78"
+INK = "#e8eeed"
+MUTED = "#a9b8b6"
+LINE = "#2b373e"
+TEAL = "#2dd4bf"
 RUST = "#b56b4d"
-NAVY = "#344f61"
+NAVY = "#7fa8c4"
 DIM1_COLORS = {
-    "Nearest-space": "#344f61",
+    "Nearest-space": "#7fa8c4",
     "First-available": "#b56b4d",
-    "Selfish LLM drivers": "#287c78",
+    "Selfish LLM drivers": "#2dd4bf",
     "Managed lot (LLM)": "#8b8d73",
 }
-DIM2_OCC_COLORS = {"30%": "#287c78", "60%": "#344f61", "90%": "#b56b4d"}
+DIM2_OCC_COLORS = {"30%": "#2dd4bf", "60%": "#7fa8c4", "90%": "#b56b4d"}
 DIM2_ORDER = [
     "comp_100_nearest", "comp_100_first", "comp_100_entrance",
     "comp_50N_50F", "comp_50N_50E", "comp_50F_50E", "comp_33N_33F_33E",
@@ -221,7 +227,7 @@ def editorial_note(title, body):
 
 def style_fig(fig, height=430, bottom=70, top=62):
     fig.update_layout(
-        template="plotly_white",
+        template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         height=height,
@@ -232,10 +238,10 @@ def style_fig(fig, height=430, bottom=70, top=62):
             orientation="h", yanchor="top", y=-.2, xanchor="left", x=0,
             title_text="", font=dict(size=11, color=MUTED),
         ),
-        hoverlabel=dict(bgcolor="#fffefb", bordercolor=LINE, font=dict(family="DM Sans", color=INK)),
+        hoverlabel=dict(bgcolor="#1a2227", bordercolor=LINE, font=dict(family="DM Sans", color=INK)),
     )
     fig.update_xaxes(showgrid=False, linecolor=LINE, tickfont=dict(color=MUTED))
-    fig.update_yaxes(gridcolor="#e9ece7", zeroline=False, linecolor=LINE, tickfont=dict(color=MUTED))
+    fig.update_yaxes(gridcolor="#1a2227", zeroline=False, linecolor=LINE, tickfont=dict(color=MUTED))
     return fig
 
 
@@ -262,34 +268,33 @@ def occupancy_label(value):
 # ---------------------------------------------------------------------------
 st.sidebar.markdown('<div class="pw-eyebrow">Research interface</div>', unsafe_allow_html=True)
 st.sidebar.markdown(
-    "<div style='font:600 1.75rem \"Playfair Display\",Georgia,serif;color:#202b31;margin-bottom:.2rem'>ParkWise</div>",
+    "<div style='font:600 1.75rem \"Playfair Display\",Georgia,serif;color:#e8eeed;margin-bottom:.2rem'>ParkWise</div>",
     unsafe_allow_html=True,
 )
 st.sidebar.caption("Individual choice · collective efficiency")
 st.sidebar.markdown("---")
-nav = st.sidebar.radio(
-    "CONTENTS",
-    [
-        "01  Overview",
-        "02  Facility & method",
-        "03  Dimension 1",
-        "04  Dimension 2",
-        "05  Advanced analysis",
-        "06  Run a Simulation",
-    ],
-    index=0,
-    label_visibility="visible",
-)
+PAGES = {
+    "01  Overview": "01", "02  Parking Facility": "02", "03  Run Simulation": "06",
+    "04  Decision Inspector": "07", "05  Strategy Comparison": "compare", "06  Insights & Research": "05",
+}
+page = st.sidebar.radio("Navigate", list(PAGES), key="page", label_visibility="collapsed")
+nav = PAGES[page]
+if nav == "compare":
+    view = st.radio("Comparison", ["Dimension 1 · Strategies", "Dimension 2 · Compositions"], horizontal=True)
+    nav = "03" if view.startswith("Dimension 1") else "04"
+
+
+def go_to(name):
+    st.session_state["page"] = name
+
+
 dim1_runs = int(len(run_df)) if run_df is not None else 0
 dim2_runs = int(len(strat_run_df)) if strat_run_df is not None else 0
-st.sidebar.markdown("---")
-st.sidebar.markdown('<div class="pw-mono">DATA SOURCES</div>', unsafe_allow_html=True)
-st.sidebar.caption(f"Dimension 1 · {config.RESULTS_DIR}")
-st.sidebar.caption(f"{dim1_runs:,} run records" if dim1_runs else "Run-level file unavailable")
-st.sidebar.caption("Dimension 2 · experiment_results/real")
-st.sidebar.caption(f"{dim2_runs:,} run records" if dim2_runs else "Run-level file unavailable")
 
-if summary_df is None and strat_summary_df is None and not nav.startswith("06"):
+
+st.sidebar.markdown("---")
+
+if summary_df is None and strat_summary_df is None and nav not in ("02", "06", "07"):
     st.error(
         "No analyzed summary data could be loaded. Check the two configured dataset directories. "
         f"Dimension 1: `{dim1_dir}` · Dimension 2: `{dim2_dir}`."
@@ -304,23 +309,15 @@ if nav.startswith("01"):
     st.markdown('<div class="pw-eyebrow">ParkWise / Research results / 2026</div>', unsafe_allow_html=True)
     st.title("The parking choice problem")
     st.markdown(
-        '<div class="pw-deck">An agent-based study of how individual parking decisions shape the '
-        'distribution of demand across a shared 60-space facility.</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
         '<div class="pw-question">“Do parking choices that are best for individual drivers also produce '
         'the most efficient outcome for the overall parking system?”</div>',
         unsafe_allow_html=True,
     )
 
-    st.markdown(
-        "**Objectives:** compare individual rules with AI agents; test how mixed driver populations affect "
-        "walking distance and section balance.  \n"
-        "**Technologies:** Python, Streamlit, Plotly, Pandas, SciPy, and CrewAI with Google Gemini for the two "
-        "LLM conditions of Dimension 1. All other conditions are deterministic rules. This is a simulation, "
-        "not a live parking facility."
-    )
+    a, b, _ = st.columns([1, 1, 2])
+    a.button("Run a simulation", type="primary", on_click=go_to, args=("03  Run Simulation",))
+    b.button("Compare strategies", on_click=go_to, args=("05  Strategy Comparison",))
+    show_parking(sorted(make_scenario(0.6, 0, 1, config.BASE_SEED)[0].occupied))
     left, right = st.columns([1.15, .85], gap="large")
     with left:
         section_heading("A", "Two experimental dimensions")
@@ -337,16 +334,16 @@ if nav.startswith("01"):
     with right:
         section_heading("STUDY FRAME", "The experimental setting")
         st.markdown(
-            '<div class="pw-bigfinding">60 <span style="font-size:.9rem;color:#68757a">spaces</span></div>'
+            '<div class="pw-bigfinding">60 <span style="font-size:.9rem;color:#a9b8b6">spaces</span></div>'
             '<div class="pw-rule"></div>'
             '<div class="pw-mono">4 SECTIONS · A / B / C / D · 15 SPACES EACH</div>'
             '<div class="pw-rule"></div>'
-            '<div class="pw-bigfinding">3 <span style="font-size:.9rem;color:#68757a">initial occupancy levels</span></div>'
+            '<div class="pw-bigfinding">3 <span style="font-size:.9rem;color:#a9b8b6">initial occupancy levels</span></div>'
             '<div class="pw-mono">30% · 60% · 90%</div>',
             unsafe_allow_html=True,
         )
 
-    section_heading("B", "What the results indicate", "Findings below are calculated from the loaded summary tables.")
+    section_heading("B", "What the results indicate")
     if summary_df is not None and {"condition", "occupancy", "mean_walk", "mean_step_imbalance"}.issubset(summary_df.columns):
         d1 = summary_df.copy()
         d1["mean_walk"] = pd.to_numeric(d1["mean_walk"], errors="coerce")
@@ -403,11 +400,6 @@ if nav.startswith("01"):
 elif nav.startswith("02"):
     st.markdown('<div class="pw-eyebrow">02 / Facility and method</div>', unsafe_allow_html=True)
     st.title("A shared facility, four sections")
-    st.markdown(
-        '<div class="pw-deck">The spatial model is shown using the coordinates defined by the simulation. '
-        'The diagram is a site-plan view, not a vehicle animation.</div>',
-        unsafe_allow_html=True,
-    )
 
     a, b, c = st.columns([1, 1, 1], gap="large")
     with a:
@@ -420,12 +412,13 @@ elif nav.startswith("02"):
         section_heading("03", "Lot manager")
         st.markdown("The managed agent uses section-load memory to consider the distribution of occupancy.")
 
-    st.markdown(
-        "**Decision rules.** *Nearest* takes the shortest walk to the driver's door; *First available* takes the "
-        "first free space from A01 to D15; *Entrance* takes the space closest to the main entrance. Vehicles "
-        "arrive one at a time and each choice updates the lot before the next."
-    )
-    section_heading("04", "Interactive facility plan", "Select the initial occupancy used to construct the sample paired scenario.")
+    with st.expander("Decision rules"):
+        st.markdown(
+            "**Decision rules.** *Nearest* takes the shortest walk to the driver's door; *First available* takes the "
+            "first free space from A01 to D15; *Entrance* takes the space closest to the main entrance. Vehicles "
+            "arrive one at a time and each choice updates the lot before the next."
+        )
+    section_heading("04", "Interactive facility plan")
     occ_preview = st.radio(
         "Initial occupancy",
         OCCUPANCY_ORDER,
@@ -435,95 +428,16 @@ elif nav.startswith("02"):
     )
     lot_sample, _ = make_scenario(occ_preview, 1, config.CARS_PER_RUN, config.BASE_SEED)
     occupied_ids = set(lot_sample.occupied)
-    lot_df = pd.DataFrame([
-        {
-            "id": s.id, "section": s.section, "x": s.x, "y": s.y,
-            "status": "Occupied" if s.id in occupied_ids else "Available",
-        }
-        for s in SPACES
-    ])
-
-    fig = go.Figure()
-    # Section boundaries are derived from the four coordinate bands in lot.py.
-    section_ranges = [("A", 0.5, 5.5), ("B", 7.5, 12.5), ("C", 14.5, 19.5), ("D", 21.5, 26.5)]
-    # The actual lot.py x coordinates place section origins seven units apart.
-    for sec_name in SECTIONS:
-        sec = lot_df[lot_df["section"].eq(sec_name)]
-        if sec.empty:
-            continue
-        xmin, xmax = sec["x"].min() - .48, sec["x"].max() + .48
-        fig.add_shape(
-            type="rect", x0=xmin, x1=xmax, y0=-.55, y1=2.55,
-            line=dict(color="#cbd4cf", width=1),
-            fillcolor="rgba(220,235,231,.22)", layer="below",
-        )
-        fig.add_annotation(
-            x=(xmin + xmax) / 2, y=2.83, text=f"SECTION {sec_name}",
-            showarrow=False, font=dict(family="DM Mono", size=10, color=MUTED),
-        )
-
-    for status, color, symbol, line_color in [
-        ("Available", "#e4f0eb", "square", TEAL),
-        ("Occupied", "#b7c0c0", "square", "#68757a"),
-    ]:
-        sub = lot_df[lot_df["status"].eq(status)]
-        fig.add_trace(go.Scatter(
-            x=sub["x"], y=sub["y"], mode="markers",
-            name=status, customdata=sub[["id", "section"]],
-            marker=dict(size=25, color=color, symbol=symbol, line=dict(width=1.5, color=line_color)),
-            hovertemplate="<b>%{customdata[0]}</b><br>Section %{customdata[1]}<br>" + status + "<extra></extra>",
-        ))
-
-    fig.add_trace(go.Scatter(
-        x=[GATE[0]], y=[GATE[1]], mode="markers+text", name="Entry gate",
-        text=["ENTRY"], textposition="top center",
-        marker=dict(size=16, color=RUST, symbol="diamond", line=dict(width=1, color="#fff")),
-        hovertemplate="Entry gate<extra></extra>",
-    ))
-    for dname, dpos in DESTINATIONS.items():
-        fig.add_trace(go.Scatter(
-            x=[dpos[0]], y=[dpos[1]], mode="markers+text", name=f"{dname.title()} door",
-            text=[f"{dname.upper()} DOOR"], textposition="bottom center",
-            marker=dict(size=15, color=NAVY, symbol="square", line=dict(width=1, color="#fff")),
-            hovertemplate=f"{dname.title()} destination door<extra></extra>",
-        ))
-
-    fig.update_layout(
-        title=dict(text=f"Facility plan · {int(occ_preview * 100)}% initial occupancy", x=0),
-        height=520, margin=dict(l=35, r=25, t=65, b=55),
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="DM Sans", color=INK),
-        legend=dict(orientation="h", y=-.15, x=0, title_text=""),
-    )
-    fig.update_xaxes(visible=False, range=[-1.8, 28.5], fixedrange=True)
-    fig.update_yaxes(visible=False, range=[-2.9, 5.9], fixedrange=True, scaleanchor="x", scaleratio=1)
-    st.plotly_chart(fig, use_container_width=True)
-    st.markdown(
-        '<div class="pw-legend">'
-        '<span><i class="pw-swatch" style="background:#e4f0eb;border:1px solid #287c78"></i>Available</span>'
-        '<span><i class="pw-swatch" style="background:#b7c0c0;border:1px solid #68757a"></i>Occupied</span>'
-        '<span><i class="pw-swatch" style="background:#b56b4d"></i>Entry gate</span>'
-        '<span><i class="pw-swatch" style="background:#344f61;border-radius:1px"></i>Destination doors</span>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    st.caption(
-        f"Sample scenario: {len(occupied_ids)} occupied and {len(SPACES) - len(occupied_ids)} available spaces. "
-        "Space identifiers are available on hover."
-    )
+    show_parking(sorted(occupied_ids))
 
 
 # ===========================================================================
 # 03 — DIMENSION 1
 # ===========================================================================
 elif nav.startswith("03"):
-    st.markdown('<div class="pw-eyebrow">03 / Dimension 1</div>', unsafe_allow_html=True)
-    st.title("Individual rules and AI agents")
-    st.markdown(
-        '<div class="pw-deck">Four parking conditions compared across three initial occupancy levels. '
-        'The charts retain the reported summary values and confidence intervals where available.</div>',
-        unsafe_allow_html=True,
-    )
+    views.compare_page(1)
+    st.markdown('<div class="pw-eyebrow">05 / Strategy comparison · Dimension 1</div>', unsafe_allow_html=True)
+    st.subheader("Individual rules and AI agents")
 
     if summary_df is None:
         st.error(f"Dimension 1 summary data not found in `{dim1_dir}`.")
@@ -600,13 +514,9 @@ elif nav.startswith("03"):
         )
 
 elif nav.startswith("04"):
-    st.markdown('<div class="pw-eyebrow">04 / Dimension 2</div>', unsafe_allow_html=True)
-    st.title("When parking strategies mix")
-    st.markdown(
-        '<div class="pw-deck">Seven population compositions × three starting occupancy levels. '
-        'Use the matrix to compare each composition under the same occupancy condition.</div>',
-        unsafe_allow_html=True,
-    )
+    views.compare_page(2)
+    st.markdown('<div class="pw-eyebrow">05 / Strategy comparison · Dimension 2</div>', unsafe_allow_html=True)
+    st.subheader("When parking strategies mix")
 
     if strat_summary_df is None:
         st.error(f"Dimension 2 summary data not found in `{dim2_dir}`.")
@@ -664,9 +574,9 @@ elif nav.startswith("04"):
                 if len(finite):
                     low_is_good = direction == "lower"
                     colorscale = [
-                        [0.0, "#dcebe7" if low_is_good else "#f0dfd5"],
-                        [0.5, "#f2f1e9"],
-                        [1.0, "#f0dfd5" if low_is_good else "#dcebe7"],
+                        [0.0, "#173a37" if low_is_good else "#3a2a22"],
+                        [0.5, "#1a2227"],
+                        [1.0, "#3a2a22" if low_is_good else "#173a37"],
                     ]
                     fig_hm = go.Figure(data=go.Heatmap(
                         z=z, x=occ_labels, y=matrix.index.tolist(),
@@ -694,7 +604,7 @@ elif nav.startswith("04"):
                     unsafe_allow_html=True,
                 )
 
-                section_heading("B", "Individual–collective trade-off", "Each point is a composition and occupancy combination; axes retain their own units.")
+                section_heading("B", "Individual–collective trade-off")
                 trade_cols = {"mean_walk", "section_imbalance"}
                 if trade_cols.issubset(df2.columns):
                     trade = df2.copy()
@@ -723,7 +633,7 @@ elif nav.startswith("04"):
                 else:
                     st.info("Trade-off chart requires mean_walk and section_imbalance columns.")
 
-                section_heading("C", "Interpretation notes", "The comparisons below are calculated from the loaded summary CSV.")
+                section_heading("C", "Interpretation notes")
                 # Surface the principal descriptive patterns from the actual table.
                 walk_data = df2.copy()
                 walk_data["mean_walk"] = pd.to_numeric(walk_data.get("mean_walk"), errors="coerce")
@@ -778,13 +688,14 @@ elif nav.startswith("04"):
                     "Dimension 2 is descriptive; no statistical significance is claimed.")
 
 elif nav.startswith("05"):
-    st.markdown('<div class="pw-eyebrow">05 / Supporting material</div>', unsafe_allow_html=True)
-    st.title("Advanced analysis")
-    st.markdown(
-        '<div class="pw-deck">Supporting statistical output, trajectories, source tables and experiment configuration. '
-        'These materials document the main results rather than compete with them.</div>',
-        unsafe_allow_html=True,
-    )
+    views.insights_page()
+    st.markdown("**Research question:** Do parking choices that are best for individual drivers also produce "
+                "the most efficient outcome for the overall parking system?")
+    with st.expander("Method and architecture"):
+        st.graphviz_chart('digraph{rankdir=LR;node[shape=box,style=rounded];"Seeded scenario"->"Arriving driver"->'
+                          '"Rule or Gemini agent"->"Validated space"->"Lot update"->"Metrics";"Lot update"->"Arriving driver"}')
+    st.markdown('<div class="pw-eyebrow">06 / Insights and research</div>', unsafe_allow_html=True)
+    st.subheader("Tests, trajectories and data")
 
     tab_stats, tab_occ, tab_data, tab_cfg = st.tabs([
         "Statistical tests", "Occupancy trajectories", "Raw data & reports", "Experiment config",
@@ -903,13 +814,8 @@ elif nav.startswith("05"):
 # 06 — RUN A SIMULATION (session only; never written to research datasets)
 # ===========================================================================
 elif nav.startswith("06"):
-    st.markdown('<div class="pw-eyebrow">06 / Interactive simulation</div>', unsafe_allow_html=True)
-    st.title("Run a Simulation")
-    st.markdown(
-        '<div class="pw-deck">Try one parking scenario with a rule-based or Gemini-powered strategy. This is a simulation, '
-        'not live parking data, and it is not added to the saved research results.</div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown('<div class="pw-eyebrow">03 / Run Simulation</div>', unsafe_allow_html=True)
+    st.title("Run Simulation")
     names = INTERACTIVE_STRATEGIES
     section_heading("A", "Scenario")
     mode = st.radio("Simulation mode", ["Dimension 1 · Single strategy", "Dimension 2 · Strategy composition"],
@@ -957,13 +863,16 @@ elif nav.startswith("06"):
                         on_progress=lambda done, total: bar.progress(done / total),
                     )
             bar.empty()
+            st.session_state["last_result"] = st.session_state[result_key]
         except (ValueError, SimulationError) as exc:
             bar.empty()
             st.error(f"Simulation failed, so no results are shown. {exc}")
 
     result = st.session_state.get(result_key)
     if result is None:
-        st.info("Choose a scenario, then select Run Simulation to see the results.")
+        st.info("Choose a scenario, then select Run Simulation.")
+        show_parking(sorted(make_scenario(occupancy, 0, 1, int(seed))[0].occupied) if not composition
+                     else run_composition(occupancy, composition, int(seed))["initial_occupied"])
     else:
         used = result["inputs"]
         section_heading(
@@ -971,6 +880,7 @@ elif nav.startswith("06"):
             f"{occupancy_label(used['occupancy'])} initial occupancy · {COMPOSITION_LABELS.get(used.get('composition')) or names[used['strategy']]} · "
             f"{used['n_cars']} vehicles · seed {used['seed']}",
         )
+        show_parking(result["initial_occupied"], result["decisions"])
         walk = result["mean_walk"]
         cards = [
             ("Initial occupancy", occupancy_label(used["occupancy"])),
@@ -984,9 +894,6 @@ elif nav.startswith("06"):
         for row in (cards[:4], cards[4:]):
             for col, (label, value) in zip(st.columns(4), row):
                 col.metric(label, value)
-        st.caption("Walking distance is in grid units, parked arrivals only. Imbalance is the "
-                   "standard deviation of section fill rates, including initially occupied spaces.")
-        st.markdown(summarize(result))
 
         stats = result["llm"]
         if stats:
@@ -996,10 +903,6 @@ elif nav.startswith("06"):
             a.metric("Successful LLM calls", stats["calls"])
             b.metric("Total decision latency", f"{stats['total_latency']:.1f} s")
             c.metric("Avg decision latency", f"{stats['avg_latency']:.2f} s")
-
-        section_heading("ARRIVALS", "Animated parking lot", "Press Play or drag the slider. Numbers show arrival order; "
-                        "car movement is illustrative, the chosen spaces and order are the simulation's own.")
-        st.plotly_chart(build_animation(result), use_container_width=True, config={"displayModeBar": False})
 
         if used.get("composition"):
             st.dataframe(pd.DataFrame([
@@ -1036,3 +939,10 @@ elif nav.startswith("06"):
             file_name=f"parkwise_interactive_seed{used['seed']}.csv",
             mime="text/csv",
         )
+
+
+# ===========================================================================
+# 04 — DECISION INSPECTOR (last interactive run only)
+# ===========================================================================
+elif nav == "07":
+    views.inspector_page(st.session_state.get("last_result"))

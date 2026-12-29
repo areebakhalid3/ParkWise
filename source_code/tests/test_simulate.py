@@ -69,7 +69,7 @@ def test_dashboard_page_runs_and_leaves_results_unchanged():
 
     before = _hashes()
     app = AppTest.from_file(os.path.join(ROOT, "dashboard", "app.py"), default_timeout=60).run()
-    app.sidebar.radio[0].set_value("06  Run a Simulation").run()
+    app.sidebar.radio[0].set_value("03  Run Simulation").run()
     app.selectbox[0].set_value(0.9).run()
     app.button[0].click().run()
     assert not app.exception and not app.error
@@ -168,7 +168,7 @@ def test_dashboard_offers_all_strategies(monkeypatch, strategy):
 
     use_fake(monkeypatch, FakeWrapper())
     app = AppTest.from_file(os.path.join(ROOT, "dashboard", "app.py"), default_timeout=60).run()
-    app.sidebar.radio[0].set_value("06  Run a Simulation").run()
+    app.sidebar.radio[0].set_value("03  Run Simulation").run()
     assert len(app.selectbox[1].options) == 5
     app.selectbox[1].set_value(strategy).run()
     app.button[0].click().run()
@@ -217,6 +217,7 @@ def test_dashboard_composition_mode():
     for page in app.sidebar.radio[0].options:
         app.sidebar.radio[0].set_value(page).run()
         assert not app.exception, page
+    app.sidebar.radio[0].set_value("03  Run Simulation").run()
     next(r for r in app.radio if r.label == "Simulation mode").set_value("Dimension 2 · Strategy composition").run()
     for composition in COMPOSITION_LABELS:
         app.selectbox[1].set_value(composition).run()
@@ -224,3 +225,29 @@ def test_dashboard_composition_mode():
         assert not app.exception and not app.error
         assert {m.label: m.value for m in app.metric}["Parked"] == "12"
     assert _hashes() == before
+
+
+@pytest.mark.parametrize("occupancy", [0.3, 0.6, 0.9])
+def test_view_states_match_simulation(occupancy):
+    sys.path.insert(0, os.path.join(ROOT, "dashboard"))
+    from parking_view import payload
+
+    r = run_simulation(occupancy, "entrance", 12, 2026)
+    data = payload(r["initial_occupied"], r["decisions"])
+    assert [c["space"] for c in data["cars"]] == [d["space"] for d in r["decisions"]]
+    last = data["states"][-1]
+    assert last["parked"] == r["parked"] and last["loads"] == r["final_load"]
+    assert last["pct"] == pytest.approx(r["final_occupancy"])
+    assert last["imbalance"] == pytest.approx(r["section_imbalance"])
+
+
+def test_comparison_averages_match_saved_summary():
+    sys.path.insert(0, os.path.join(ROOT, "dashboard"))
+    import pandas as pd
+    from views import saved_runs
+
+    summary = pd.read_csv(os.path.join(str(config.RESULTS_DIR), "summary.csv"))
+    for key, run in saved_runs(1, 0.6).items():
+        row = summary[(summary.condition == key) & (summary.occupancy == 0.6)].iloc[0]
+        assert run["walk"] == pytest.approx(row.mean_walk, abs=1e-3)
+        assert run["imb"] == pytest.approx(row.section_imbalance, abs=1e-3)

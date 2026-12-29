@@ -158,7 +158,7 @@ streamlit run dashboard/app.py
 
 #### Run a Simulation (interactive page)
 
-Open **06 Run a Simulation**, choose occupancy (30/60/90%), strategy, vehicles (1-60, default 12) and seed (default 2026), then select **Run Simulation**.
+Open **03 Run Simulation**, choose occupancy (30/60/90%), strategy, vehicles (1-60, default 12) and seed (default 2026), then select **Run Simulation**.
 
 | Strategy | Type | How a space is chosen |
 |---|---|---|
@@ -174,7 +174,7 @@ Rule strategies are reproducible and need no API key. For LLM strategies the see
 
 **Not research data:** an interactive run is a single scenario held in the browser session, with optional CSV download. It is not a statistical experiment (no repetitions or significance tests) and never writes to `experiment_results/`. LLM strategies are not part of Dimension 2's compositions. ParkWise is a simulation prototype, not connected to sensors or a real parking facility.
 
-**Modes and animation.** *Dimension 1* runs one strategy (rule or Gemini). *Dimension 2* runs any of the seven research compositions, rule-based only, fixed at 12 vehicles so proportions stay exact. Both show an animated lot (Play, Pause, slider) drawn from that run's actual decisions; the path from the gate is illustrative.
+**Modes and animation.** *Dimension 1* runs one strategy (rule or Gemini). *Dimension 2* runs any of the seven research compositions, rule-based only, fixed at 12 vehicles so proportions stay exact. Both show an SVG car park (Play, Pause, Step, Reset, section heatmap) drawn from that run's actual decisions; the path from the gate is illustrative.
 
 ### Run Dimension 1 experiments
 
